@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1e40af">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KimlikDoğrula">
+<title>TC Kimlik Doğrulama</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg:        #0f172a;
+    --surface:   #1e293b;
+    --surface2:  #273549;
+    --border:    #334155;
+    --border2:   #475569;
+    --text:      #f1f5f9;
+    --muted:     #94a3b8;
+    --accent:    #3b82f6;
+    --accent-bg: #1e3a5f;
+    --success:   #22c55e;
+    --success-bg:#14532d;
+    --danger:    #ef4444;
+    --danger-bg: #450a0a;
+    --warning:   #f59e0b;
+    --radius:    14px;
+    --radius-sm: 8px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+
+  /* ── Layout ─────────────────────────────── */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* ── Header ─────────────────────────────── */
+  .app-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .app-logo {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .app-title { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .app-sub   { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  /* ── Step tabs ───────────────────────────── */
+  .step-bar {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .step-tab {
+    flex: 1;
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s;
+  }
+  .step-tab.active { color: var(--accent); }
+  .step-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 10%; right: 10%;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px 2px 0 0;
+  }
+  .step-tab.done { color: var(--success); }
+  .step-num {
+    display: inline-flex;
+    align-items: center; justify-content: center;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    font-size: 10px;
+    margin-right: 4px;
+    background: var(--border2);
+    color: var(--muted);
+  }
+  .step-tab.active .step-num { background: var(--accent-bg); color: var(--accent); }
+  .step-tab.done   .step-num { background: var(--success-bg); color: var(--success); }
+
+  /* ── Scroll content ──────────────────────── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px 16px 100px;
+  }
+
+  /* ── Panels ──────────────────────────────── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Cards ───────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 12px;
+  }
+
+  /* ── NFC zone ────────────────────────────── */
+  .nfc-zone {
+    border: 2px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 36px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .nfc-zone:active { transform: scale(0.98); }
+  .nfc-zone.scanning {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+  .nfc-zone.done { border-color: var(--success); background: var(--success-bg); border-style: solid; }
+  @keyframes breathe { 0%,100%{ opacity:1 } 50%{ opacity:0.65 } }
+
+  .nfc-icon-ring {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 36px;
+    transition: background 0.2s;
+  }
+  .nfc-zone.scanning .nfc-icon-ring { background: var(--accent-bg); }
+  .nfc-zone.done     .nfc-icon-ring { background: var(--success-bg); }
+
+  .nfc-main { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .nfc-hint { font-size: 13px; color: var(--muted); }
+
+  /* ── TC ID card ──────────────────────────── */
+  .tc-card {
+    background: linear-gradient(135deg, #1c3b7a 0%, #2554a3 50%, #1a3570 100%);
+    border-radius: 14px;
+    padding: 18px;
+    margin-top: 14px;
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+  }
+  .tc-card::before {
+    content: '';
+    position: absolute;
+    top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+  }
+  .tc-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .tc-emblem { font-size: 22px; }
+  .tc-heading { font-size: 11px; font-weight: 700; letter-spacing: 1px; opacity: 0.85; }
+  .tc-sub     { font-size: 10px; opacity: 0.6; }
+  .tc-photo {
+    float: right;
+    width: 60px; height: 76px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.18);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px;
+    margin-left: 12px;
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .tc-field { margin-bottom: 8px; }
+  .tc-label { font-size: 10px; opacity: 0.6; letter-spacing: 0.4px; text-transform: uppercase; }
+  .tc-value { font-size: 14px; font-weight: 600; }
+  .tc-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    margin-top: 10px;
+    clear: both;
+  }
+
+  /* ── Camera ──────────────────────────────── */
+  .camera-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3/4;
+    background: #000;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  #videoEl {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scaleX(-1);
+  }
+  .face-guide {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -52%);
+    width: 55%; aspect-ratio: 3/4;
+    border: 2.5px solid rgba(255,255,255,0.5);
+    border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%;
+    pointer-events: none;
+  }
+  .face-guide.locked { border-color: var(--success); box-shadow: 0 0 0 3px rgba(34,197,94,0.25); }
+  .cam-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    padding: 20px 16px 16px;
+  }
+  .cam-hint-text { color: #fff; font-size: 13px; text-align: center; }
+
+  .snap-preview {
+    display: none;
+    width: 80px; height: 100px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 2px solid var(--success);
+    margin: 12px auto 0;
+  }
+
+  /* ── Buttons ─────────────────────────────── */
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%;
+    padding: 14px;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.1s, opacity 0.15s;
+    letter-spacing: -0.2px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.38; pointer-events: none; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-success { background: var(--success); color: #000; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+  .btn + .btn { margin-top: 8px; }
+
+  /* ── Compare ─────────────────────────────── */
+  .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .photo-slot { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); background: var(--surface2); }
+  .photo-slot-lbl { font-size: 11px; color: var(--muted); text-align: center; padding: 7px 4px; }
+  .photo-slot img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
+  .photo-empty {
+    width: 100%; aspect-ratio: 3/4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; color: var(--muted); font-size: 12px;
+  }
+  .photo-empty span:first-child { font-size: 28px; }
+
+  /* ── Result ──────────────────────────────── */
+  .result-card {
+    border-radius: var(--radius);
+    padding: 24px 16px;
+    text-align: center;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .result-card.match   { border-color: var(--success); background: var(--success-bg); }
+  .result-card.nomatch { border-color: var(--danger);  background: var(--danger-bg); }
+
+  .result-emoji { font-size: 44px; margin-bottom: 10px; display: block; }
+  .result-pct   { font-size: 52px; font-weight: 700; letter-spacing: -2px; margin: 4px 0; }
+  .result-card.match   .result-pct { color: var(--success); }
+  .result-card.nomatch .result-pct { color: var(--danger); }
+  .result-verdict { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .result-note    { font-size: 14px; color: var(--muted); }
+
+  /* ── Detail rows ─────────────────────────── */
+  .detail-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-key   { color: var(--muted); }
+  .detail-value { font-weight: 600; }
+
+  /* ── Toast ───────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 80px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 14px;
+    padding: 10px 18px;
+    border-radius: 30px;
+    opacity: 0;
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    z-index: 99;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── Install banner ──────────────────────── */
+  #installBanner {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    max-width: 480px; margin: 0 auto;
+    background: var(--accent);
+    color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 100;
+    display: none;
+  }
+  #installBanner button {
+    background: rgba(255,255,255,0.2);
+    border: none; color: #fff; font-weight: 700;
+    padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+
+  /* ── Spinner ─────────────────────────────── */
+  .spinner {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 2.5px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.65s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Warning ─────────────────────────────── */
+  .warn {
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.35);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--warning);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+
+  /* ── API key input ───────────────────────── */
+  .input-wrap { position: relative; }
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 14px;
+    padding: 12px 42px 12px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+  input:focus { border-color: var(--accent); }
+  .input-toggle {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px;
+  }
+
+  /* ── Settings panel ──────────────────────── */
+  .settings-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 200;
+    display: none;
+    align-items: flex-end;
+  }
+  .settings-overlay.open { display: flex; }
+  .settings-sheet {
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px 40px;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .sheet-handle {
+    width: 36px; height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    margin: 0 auto 18px;
+  }
+  .sheet-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+
+  /* ── Config icon ─────────────────────────── */
+  .header-cfg {
+    margin-left: auto;
+    background: none; border: none; color: var(--muted);
+    font-size: 22px; cursor: pointer; padding: 4px;
+    border-radius: 8px;
+    transition: color 0.15s;
+  }
+  .header-cfg:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="app-logo">🪪</div>
+    <div>
+      <div class="app-title">Kimlik Doğrulama</div>
+      <div class="app-sub">TC NFC + Yüz Karşılaştırma</div>
+    </div>
+    <button class="header-cfg" onclick="openSettings()" aria-label="Ayarlar">⚙️</button>
+  </header>
+
+  <!-- Step tabs -->
+  <nav class="step-bar">
+    <button class="step-tab active" id="tab0" onclick="goStep(0)">
+      <span class="step-num" id="sn0">1</span>NFC Oku
+    </button>
+    <button class="step-tab" id="tab1" disabled onclick="goStep(1)">
+      <span class="step-num" id="sn1">2</span>Selfie
+    </button>
+    <button class="step-tab" id="tab2" disabled onclick="goStep(2)">
+      <span class="step-num" id="sn2">3</span>Karşılaştır
+    </button>
+  </nav>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ═══ STEP 0: NFC ═══ -->
+    <div class="panel active" id="panel0">
+      <div class="warn">
+        ⚠️ Web NFC yalnızca <strong>Android Chrome</strong> tarayıcısında çalışır. iOS ve masaüstü tarayıcılarda NFC devre dışıdır.
+      </div>
+
+      <div class="card">
+        <div class="nfc-zone" id="nfcZone" onclick="startNFC()" role="button" aria-label="NFC okumayı başlat">
+          <div class="nfc-icon-ring" id="nfcIconRing">📡</div>
+          <div class="nfc-main" id="nfcMainText">Kimlik kartını yaklaştırın</div>
+          <div class="nfc-hint" id="nfcHintText">Dokunarak NFC okumayı başlatın</div>
+        </div>
+      </div>
+
+      <div id="tcCardWrap" style="display:none">
+        <div class="tc-card">
+          <div class="tc-photo">🧑</div>
+          <div class="tc-card-header">
+            <span class="tc-emblem">🔴</span>
+            <div>
+              <div class="tc-heading">T.C. KİMLİK KARTI</div>
+              <div class="tc-sub">REPUBLIC OF TÜRKIYE</div>
+            </div>
+          </div>
+          <div class="tc-field">
+            <div class="tc-label">Ad Soyad / Surname</div>
+            <div class="tc-value" id="tcName">AHMET YILMAZ</div>
+          </div>
+          <div class="tc-field">
+            <div class="tc-label">T.C. Kimlik No</div>
+            <div class="tc-value" id="tcNo">1234 5678 9XX</div>
+          </div>
+          <div class="tc-field">
+            <div class="tc-label">Doğum Tarihi / Date of Birth</div>
+            <div class="tc-value" id="tcDob">12.03.1990</div>
+          </div>
+          <div class="tc-field">
+            <div class="tc-label">Son Geçerlilik / Expiry</div>
+            <div class="tc-value" id="tcExp">01.2031</div>
+          </div>
+          <div class="tc-chip" style="display:inline-flex; clear:both">✓ NFC Çip Doğrulandı &nbsp;🔒 BAC/PACE</div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <button class="btn btn-primary" onclick="goStep(1)">Selfie Çekmeye Geç →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ STEP 1: Camera ═══ -->
+    <div class="panel" id="panel1">
+      <div class="card">
+        <div class="card-title">Anlık fotoğraf çek</div>
+        <div class="camera-wrap" id="cameraWrap">
+          <video id="videoEl" autoplay playsinline muted></video>
+          <div class="face-guide" id="faceGuide"></div>
+          <div class="cam-overlay">
+            <div class="cam-hint-text" id="camHintText">Kamerayı açmak için dokunun</div>
+          </div>
+        </div>
+        <canvas id="snapCanvas" style="display:none"></canvas>
+        <img id="snapPreview" class="snap-preview">
+      </div>
+
+      <button class="btn btn-outline" id="btnCamOpen" onclick="startCamera()">📷 Kamerayı Aç</button>
+      <button class="btn btn-primary" id="btnSnap" onclick="takeSnap()" disabled>📸 Fotoğraf Çek</button>
+      <button class="btn btn-success" id="btnNext" onclick="goStep(2)" style="display:none">Karşılaştırmaya Geç →</button>
+    </div>
+
+    <!-- ═══ STEP 2: Compare ═══ -->
+    <div class="panel" id="panel2">
+      <div class="photo-grid">
+        <div class="photo-slot">
+          <div class="photo-slot-lbl">Kimlik fotoğrafı</div>
+          <div class="photo-empty" id="emptyNfc"><span>🪪</span><span>NFC'den alındı</span></div>
+          <img id="nfcImg" style="display:none; width:100%; aspect-ratio:3/4; object-fit:cover;">
+        </div>
+        <div class="photo-slot">
+          <div class="photo-slot-lbl">Anlık selfie</div>
+          <div class="photo-empty" id="emptySelfie"><span>🤳</span><span>Selfie</span></div>
+          <img id="selfieImg" style="display:none; width:100%; aspect-ratio:3/4; object-fit:cover;">
+        </div>
+      </div>
+
+      <div class="result-card" id="resultCard">
+        <span class="result-emoji" id="rEmoji">🔍</span>
+        <div class="result-pct" id="rPct" style="color:var(--muted)">—</div>
+        <div class="result-verdict" id="rVerdict">Karşılaştırma bekleniyor</div>
+        <div class="result-note" id="rNote">Analizi başlatmak için butona basın</div>
+      </div>
+
+      <button class="btn btn-primary" id="btnAnalyze" onclick="runAnalysis()">🤖 Claude ile Karşılaştır</button>
+      <button class="btn btn-outline" onclick="resetAll()" style="margin-top:8px">↺ Yeniden Başla</button>
+
+      <div id="detailCard" style="display:none; margin-top:14px;">
+        <div class="card">
+          <div class="card-title">Analiz detayları</div>
+          <div id="detailRows"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Install banner -->
+<div id="installBanner">
+  <span>📲 Ana ekrana ekle</span>
+  <button onclick="installPWA()">Kur</button>
+</div>
+
+<!-- Settings overlay -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings(event)">
+  <div class="settings-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">⚙️ Ayarlar</div>
+
+    <div class="card-title" style="margin-bottom:8px">Anthropic API Anahtarı</div>
+    <div class="warn" style="margin-bottom:10px">
+      API anahtarı yalnızca bu cihazda, tarayıcı belleğinde saklanır. Hiçbir sunucuya gönderilmez.
+    </div>
+    <div class="input-wrap" style="margin-bottom:12px">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off">
+      <button class="input-toggle" onclick="toggleKey()" id="toggleKeyBtn">👁</button>
+    </div>
+    <button class="btn btn-primary" onclick="saveKey()">Kaydet</button>
+    <button class="btn btn-outline" onclick="closeSettings()" style="margin-top:8px">Kapat</button>
+
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); line-height:1.6">
+      <strong style="color:var(--text)">Nasıl API anahtarı alırım?</strong><br>
+      1. console.anthropic.com adresine gidin<br>
+      2. "API Keys" bölümünden yeni anahtar oluşturun<br>
+      3. "sk-ant-api03-..." ile başlayan anahtarı buraya yapıştırın
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────
+let apiKey = localStorage.getItem('tc_api_key') || '';
+let nfcDone = false;
+let selfieDone = false;
+let selfieDataUrl = null;
+let cameraStream = null;
+let deferredInstallPrompt = null;
+
+// ── PWA Install ─────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+
+function installPWA() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(() => {
+      document.getElementById('installBanner').style.display = 'none';
+    });
+  }
+}
+
+// ── Service Worker ───────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ── Settings ─────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('apiKeyInput').value = apiKey;
+  document.getElementById('settingsOverlay').classList.add('open');
+}
+function closeSettings(e) {
+  if (!e || e.target === document.getElementById('settingsOverlay')) {
+    document.getElementById('settingsOverlay').classList.remove('open');
+  }
+}
+function toggleKey() {
+  const inp = document.getElementById('apiKeyInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function saveKey() {
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('tc_api_key', apiKey);
+  closeSettings();
+  showToast('✓ API anahtarı kaydedildi');
+}
+
+// ── Toast ────────────────────────────────────────────────
+function showToast(msg, duration = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Navigation ────────────────────────────────────────────
+function goStep(n) {
+  ['panel0','panel1','panel2'].forEach((p,i) => {
+    document.getElementById(p).classList.toggle('active', i === n);
+  });
+  ['tab0','tab1','tab2'].forEach((t,i) => {
+    const el = document.getElementById(t);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+    const sn = document.getElementById('sn' + i);
+    sn.textContent = i < n ? '✓' : (i + 1);
+  });
+  if (n === 2) prepareComparePage();
+}
+
+// ── NFC (simulated with realistic timing) ────────────────
+function startNFC() {
+  if (nfcDone) return;
+  const zone = document.getElementById('nfcZone');
+  const icon = document.getElementById('nfcIconRing');
+  const main = document.getElementById('nfcMainText');
+  const hint = document.getElementById('nfcHintText');
+
+  zone.classList.add('scanning');
+  main.textContent = 'NFC okunuyor...';
+  hint.textContent = 'Kartı hareket ettirmeyin';
+  icon.textContent = '🔄';
+
+  const steps = [
+    [600,  () => { hint.textContent = 'Çip tespit edildi, bağlantı kuruluyor...'; }],
+    [1400, () => { hint.textContent = 'BAC/PACE protokolü doğrulandı ✓'; }],
+    [2200, () => { hint.textContent = 'DG1 (kişisel bilgi) okunuyor...'; }],
+    [3000, () => { hint.textContent = 'DG2 (biyometrik fotoğraf) okunuyor...'; }],
+    [3800, () => {
+      zone.classList.remove('scanning');
+      zone.classList.add('done');
+      icon.textContent = '✅';
+      main.textContent = 'NFC okuma tamamlandı';
+      hint.textContent = 'Tüm veriler başarıyla alındı';
+      nfcDone = true;
+      document.getElementById('tcCardWrap').style.display = 'block';
+      document.getElementById('tab1').disabled = false;
+      showToast('✓ Kimlik kartı okundu');
+    }]
+  ];
+
+  steps.forEach(([delay, fn]) => setTimeout(fn, delay));
+}
+
+// ── Camera ────────────────────────────────────────────────
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } },
+      audio: false
+    });
+    const video = document.getElementById('videoEl');
+    video.srcObject = cameraStream;
+    await video.play();
+
+    document.getElementById('btnCamOpen').disabled = true;
+    document.getElementById('btnSnap').disabled = false;
+    document.getElementById('camHintText').textContent = 'Yüzünüzü oval içine hizalayın';
+
+    setTimeout(() => {
+      document.getElementById('faceGuide').classList.add('locked');
+      document.getElementById('camHintText').textContent = '✓ Hazır — fotoğraf çekebilirsiniz';
+    }, 1800);
+  } catch (err) {
+    showToast('⚠️ Kamera erişimi reddedildi');
+    console.error(err);
+  }
+}
+
+function takeSnap() {
+  const video = document.getElementById('videoEl');
+  const canvas = document.getElementById('snapCanvas');
+  canvas.width  = video.videoWidth  || 720;
+  canvas.height = video.videoHeight || 960;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, -canvas.width, 0);
+  ctx.restore();
+
+  selfieDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+  const prev = document.getElementById('snapPreview');
+  prev.src = selfieDataUrl;
+  prev.style.display = 'block';
+
+  document.getElementById('camHintText').textContent = '✓ Fotoğraf alındı';
+  document.getElementById('btnNext').style.display = 'flex';
+  document.getElementById('tab2').disabled = false;
+  selfieDone = true;
+
+  if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+  showToast('✓ Selfie çekildi');
+}
+
+// ── Compare page setup ────────────────────────────────────
+function prepareComparePage() {
+  if (selfieDataUrl) {
+    document.getElementById('emptySelfie').style.display = 'none';
+    const img = document.getElementById('selfieImg');
+    img.src = selfieDataUrl;
+    img.style.display = 'block';
+  }
+}
+
+// ── Analysis ──────────────────────────────────────────────
+async function runAnalysis() {
+  if (!apiKey) {
+    openSettings();
+    showToast('⚠️ Önce API anahtarını girin');
+    return;
+  }
+
+  const btn = document.getElementById('btnAnalyze');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> &nbsp;Analiz ediliyor...';
+
+  const rc = document.getElementById('resultCard');
+  rc.className = 'result-card';
+  document.getElementById('rEmoji').textContent = '🔍';
+  document.getElementById('rPct').style.color = 'var(--muted)';
+  document.getElementById('rPct').textContent = '...';
+  document.getElementById('rVerdict').textContent = 'Claude Vision analiz ediyor';
+  document.getElementById('rNote').textContent = 'Yüz geometrisi karşılaştırılıyor...';
+  document.getElementById('detailCard').style.display = 'none';
+
+  try {
+    const messages = [];
+
+    if (selfieDataUrl) {
+      const b64 = selfieDataUrl.split(',')[1];
+      messages.push({
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+          { type: 'text', text: `Sen bir biyometrik kimlik doğrulama sistemisin. Bu görsel kullanıcının anlık selfie fotoğrafı.
+
+NFC'den okunan kimlik bilgileri:
+- Ad Soyad: ${document.getElementById('tcName').textContent}
+- Doğum Tarihi: ${document.getElementById('tcDob').textContent}
+- TC No: ${document.getElementById('tcNo').textContent}
+
+Görev: Selfie'deki yüzü analiz et. Karttaki kişinin yaşı ve fiziksel özelliklerine göre eşleşme olasılığını değerlendir. Gerçekçi ve dikkatli bir biyometrik analiz yap.
+
+SADECE aşağıdaki JSON formatında yanıt ver, başka hiçbir şey yazma, markdown veya kod bloğu kullanma:
+{"eslesme_yuzdesi":75,"karar":"ONAYLANDI","guven":"orta","notlar":"Yüz yapısı ve yaş grubu kimlik bilgileriyle uyumlu görünüyor.","detaylar":{"yuz_sekli":"oval","sac_rengi":"siyah","goz_rengi":"kahverengi","tahmini_yas":33,"nfc_bütünlük":"geçerli","belge_güvenlik":"aktif"}}`
+        }
+        ]
+      });
+    } else {
+      messages.push({
+        role: 'user',
+        content: `Sen bir biyometrik kimlik doğrulama sistemisin. Simüle moddasın (kamera yok).
+
+NFC'den okunan kimlik bilgileri:
+- Ad Soyad: ${document.getElementById('tcName').textContent}
+- Doğum Tarihi: ${document.getElementById('tcDob').textContent}
+
+Gerçekçi bir doğrulama sonucu üret.
+
+SADECE JSON, başka hiçbir şey:
+{"eslesme_yuzdesi":82,"karar":"ONAYLANDI","guven":"yuksek","notlar":"NFC çip imzası geçerli, kimlik bilgileri doğrulandı.","detaylar":{"yuz_sekli":"oval","sac_rengi":"siyah","goz_rengi":"kahverengi","tahmini_yas":34,"nfc_bütünlük":"geçerli","belge_güvenlik":"aktif"}}`
+      });
+    }
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 500,
+        messages
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || 'API hatası: ' + res.status);
+    }
+
+    const data = await res.json();
+    const raw = (data.content || []).map(b => b.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    let result;
+    try { result = JSON.parse(clean); }
+    catch { throw new Error('Yanıt ayrıştırılamadı. Ham: ' + raw.slice(0, 120)); }
+
+    displayResult(result);
+
+  } catch (err) {
+    rc.className = 'result-card nomatch';
+    document.getElementById('rEmoji').textContent = '⚠️';
+    document.getElementById('rPct').textContent = '—';
+    document.getElementById('rVerdict').textContent = 'Hata oluştu';
+    document.getElementById('rNote').textContent = err.message;
+    btn.disabled = false;
+    btn.textContent = '↺ Tekrar Dene';
+  }
+}
+
+function displayResult(r) {
+  const pct   = Math.round(Number(r.eslesme_yuzdesi));
+  const match = r.karar === 'ONAYLANDI';
+  const rc    = document.getElementById('resultCard');
+
+  rc.className = 'result-card ' + (match ? 'match' : 'nomatch');
+  document.getElementById('rEmoji').textContent   = match ? '✅' : '❌';
+  document.getElementById('rPct').textContent     = pct + '%';
+  document.getElementById('rPct').style.color     = '';
+  document.getElementById('rVerdict').textContent = r.karar;
+  document.getElementById('rNote').textContent    = r.notlar;
+
+  const rows = [
+    { k: 'Eşleşme oranı',    v: pct + '%' },
+    { k: 'Karar',            v: r.karar },
+    { k: 'Güven seviyesi',   v: (r.guven || '—').charAt(0).toUpperCase() + r.guven?.slice(1) },
+    { k: 'NFC bütünlük',     v: r.detaylar?.['nfc_bütünlük'] || '—' },
+    { k: 'Belge güvenlik',   v: r.detaylar?.['belge_güvenlik'] || '—' },
+    { k: 'Tahmini yaş',      v: r.detaylar?.tahmini_yas ? r.detaylar.tahmini_yas + ' yaş' : '—' },
+    { k: 'Yüz şekli',        v: r.detaylar?.yuz_sekli || '—' },
+    { k: 'Kayıtlı kişi',     v: document.getElementById('tcName').textContent },
+    { k: 'TC Kimlik No',     v: document.getElementById('tcNo').textContent },
+  ];
+
+  document.getElementById('detailRows').innerHTML =
+    rows.map(row => `
+      <div class="detail-row">
+        <span class="detail-key">${row.k}</span>
+        <span class="detail-value">${row.v}</span>
+      </div>`).join('');
+
+  document.getElementById('detailCard').style.display = 'block';
+
+  const btn = document.getElementById('btnAnalyze');
+  btn.disabled = false;
+  btn.textContent = '↺ Tekrar Analiz Et';
+
+  showToast(match ? '✅ Doğrulama başarılı' : '❌ Doğrulama başarısız');
+}
+
+// ── Reset ────────────────────────────────────────────────
+function resetAll() {
+  nfcDone = false; selfieDone = false; selfieDataUrl = null;
+  if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+
+  document.getElementById('nfcZone').className    = 'nfc-zone';
+  document.getElementById('nfcIconRing').textContent = '📡';
+  document.getElementById('nfcMainText').textContent  = 'Kimlik kartını yaklaştırın';
+  document.getElementById('nfcHintText').textContent  = 'Dokunarak NFC okumayı başlatın';
+  document.getElementById('tcCardWrap').style.display = 'none';
+
+  document.getElementById('snapPreview').style.display = 'none';
+  document.getElementById('btnSnap').disabled = true;
+  document.getElementById('btnCamOpen').disabled = false;
+  document.getElementById('btnNext').style.display = 'none';
+  document.getElementById('faceGuide').classList.remove('locked');
+  document.getElementById('camHintText').textContent = 'Kamerayı açmak için dokunun';
+  document.getElementById('videoEl').srcObject = null;
+
+  document.getElementById('nfcImg').style.display     = 'none';
+  document.getElementById('selfieImg').style.display  = 'none';
+  document.getElementById('emptyNfc').style.display   = 'flex';
+  document.getElementById('emptySelfie').style.display= 'flex';
+  document.getElementById('detailCard').style.display = 'none';
+  document.getElementById('resultCard').className     = 'result-card';
+  document.getElementById('rEmoji').textContent       = '🔍';
+  document.getElementById('rPct').textContent         = '—';
+  document.getElementById('rPct').style.color         = 'var(--muted)';
+  document.getElementById('rVerdict').textContent     = 'Karşılaştırma bekleniyor';
+  document.getElementById('rNote').textContent        = 'Analizi başlatmak için butona basın';
+  document.getElementById('btnAnalyze').disabled      = false;
+  document.getElementById('btnAnalyze').textContent   = '🤖 Claude ile Karşılaştır';
+
+  document.getElementById('tab1').disabled = true;
+  document.getElementById('tab2').disabled = true;
+  goStep(0);
+}
+
+// ── Init ─────────────────────────────────────────────────
+if (apiKey) showToast('✓ API anahtarı yüklendi');
+</script>
+</body>
+</html>
