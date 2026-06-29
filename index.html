@@ -613,11 +613,14 @@
     <button class="btn btn-primary" onclick="saveKey()">Kaydet</button>
     <button class="btn btn-outline" onclick="closeSettings()" style="margin-top:8px">Kapat</button>
 
-    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); line-height:1.6">
+    <div style="margin-top:16px; padding:10px 12px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); border-radius:8px; font-size:12px; color:var(--warning); line-height:1.6">
+      <strong>🦁 Brave kullanıcıları:</strong> Shields kapatın: adres çubuğundaki 🦁 simgesine dokunup <strong>Shields Down</strong> seçin.
+    </div>
+    <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); line-height:1.6">
       <strong style="color:var(--text)">Nasıl API anahtarı alırım?</strong><br>
       1. console.anthropic.com adresine gidin<br>
-      2. "API Keys" bölümünden yeni anahtar oluşturun<br>
-      3. "sk-ant-api03-..." ile başlayan anahtarı buraya yapıştırın
+      2. &quot;API Keys&quot; bölümünden yeni anahtar oluşturun<br>
+      3. &quot;sk-ant-api03-...&quot; ile başlayan anahtarı buraya yapıştırın
     </div>
   </div>
 </div>
@@ -856,7 +859,8 @@ SADECE JSON, başka hiçbir şey:
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01'
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify({
         model: 'claude-sonnet-4-6',
